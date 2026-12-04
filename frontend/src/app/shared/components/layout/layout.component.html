@@ -1,0 +1,93 @@
+<div class="d-flex min-vh-100">
+
+  <!-- Sidebar -->
+  <nav class="bg-dark text-white d-flex flex-column no-print sidebar" style="width: 230px; min-width: 230px;">
+    <!-- Marca -->
+    <div class="p-4 border-bottom border-secondary">
+      <div class="d-flex align-items-center gap-2">
+        <div class="bg-white rounded-2 p-1">
+          <i class="bi bi-activity text-dark fs-5"></i>
+        </div>
+        <div>
+          <div class="fw-bold small lh-1">Salud Total</div>
+          <div class="text-secondary" style="font-size:11px;">Sistema de Gestión</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Menú -->
+    <ul class="nav flex-column p-3 gap-1 flex-grow-1">
+      <li class="nav-item">
+        <a routerLink="/dashboard" routerLinkActive="bg-secondary"
+           class="nav-link text-white rounded-2 px-3 py-2 d-flex align-items-center gap-2">
+          <i class="bi bi-grid-1x2"></i> Dashboard
+        </a>
+      </li>
+      <li class="nav-item" *ngIf="auth.hasRole('ADMIN') || auth.hasRole('MEDICO')">
+        <a routerLink="/pacientes" routerLinkActive="bg-secondary"
+           class="nav-link text-white rounded-2 px-3 py-2 d-flex align-items-center gap-2">
+          <i class="bi bi-person"></i> Pacientes
+        </a>
+      </li>
+      <li class="nav-item">
+        <a routerLink="/citas" routerLinkActive="bg-secondary"
+           class="nav-link text-white rounded-2 px-3 py-2 d-flex align-items-center gap-2">
+          <i class="bi bi-calendar-check"></i> {{ auth.hasRole('ADMIN') ? 'Citas' : 'Mi agenda' }}
+        </a>
+      </li>
+      <li class="nav-item" *ngIf="auth.hasRole('ADMIN')">
+        <a routerLink="/medicos" routerLinkActive="bg-secondary"
+           class="nav-link text-white rounded-2 px-3 py-2 d-flex align-items-center gap-2">
+          <i class="bi bi-person-badge"></i> Médicos
+        </a>
+      </li>
+      <!-- NUEVO MÓDULO: FACTURACIÓN -->
+      <li class="nav-item" *ngIf="auth.hasRole('ADMIN')">
+        <a routerLink="/facturacion" routerLinkActive="bg-secondary"
+           class="nav-link text-white rounded-2 px-3 py-2 d-flex align-items-center gap-2">
+          <i class="bi bi-cash-coin"></i> Facturación
+        </a>
+      </li>
+    </ul>
+
+    <!-- Usuario -->
+    <div class="p-3 border-top border-secondary">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <div class="bg-secondary rounded-circle d-flex align-items-center justify-content-center"
+             style="width:32px;height:32px;font-size:12px;font-weight:600;">
+          {{ (auth.getUser()?.nombre || 'U')[0].toUpperCase() }}
+        </div>
+        <div style="font-size:12px;">
+          <div class="fw-semibold text-truncate" style="max-width:130px;">{{ auth.getUser()?.nombre }}</div>
+          <div class="text-secondary">{{ auth.getUser()?.rol }}</div>
+        </div>
+      </div>
+      <button class="btn btn-outline-secondary btn-sm w-100" (click)="logout()">
+        <i class="bi bi-box-arrow-right me-1"></i>Cerrar sesión
+      </button>
+    </div>
+  </nav>
+
+  <!-- Contenido principal -->
+  <main class="flex-grow-1 bg-light overflow-auto">
+    <router-outlet></router-outlet>
+  </main>
+
+</div>
+
+<!-- Avisos flotantes (éxito / error / advertencia) -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3 no-print" style="z-index: 2000;">
+  <div *ngFor="let t of notif.toasts()" class="toast show align-items-center border-0 shadow"
+       [ngClass]="'text-bg-' + t.tipo" role="alert" aria-live="assertive">
+    <div class="d-flex">
+      <div class="toast-body">
+        <i class="bi me-2"
+           [ngClass]="{ 'bi-check-circle-fill': t.tipo==='success', 'bi-exclamation-octagon-fill': t.tipo==='danger',
+                        'bi-exclamation-triangle-fill': t.tipo==='warning', 'bi-info-circle-fill': t.tipo==='info' }"></i>
+        {{ t.texto }}
+      </div>
+      <button type="button" class="btn-close me-2 m-auto" [class.btn-close-white]="t.tipo !== 'warning'"
+              aria-label="Cerrar" (click)="notif.cerrar(t.id)"></button>
+    </div>
+  </div>
+</div>

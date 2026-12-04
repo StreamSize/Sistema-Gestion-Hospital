@@ -1,0 +1,200 @@
+<div class="p-4">
+  <div class="d-flex justify-content-between align-items-start mb-4">
+    <div>
+      <h4 class="fw-bold mb-1">Pacientes</h4>
+      <p class="text-muted mb-0">Gestión de pacientes registrados ({{ pacientes.length }})</p>
+    </div>
+    <button class="btn btn-dark" (click)="abrirNuevo()">
+      <i class="bi bi-plus-lg me-1"></i>Nuevo Paciente
+    </button>
+  </div>
+
+  <!-- Buscador -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body py-3">
+      <div class="input-group">
+        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+        <input type="text" class="form-control border-start-0" aria-label="Buscar pacientes"
+               placeholder="Buscar por nombre, documento o email..."
+               [(ngModel)]="busqueda" (ngModelChange)="onBuscar($event)">
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabla -->
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-4">Paciente</th>
+            <th>Documento</th>
+            <th>Edad</th>
+            <th>Contacto</th>
+            <th>Grupo Sanguíneo</th>
+            <th class="text-end pe-4">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="loading">
+            <td colspan="6" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm me-2"></span>Cargando...</td>
+          </tr>
+          <tr *ngFor="let p of pacientes">
+            <td class="ps-4">
+              <div class="d-flex align-items-center gap-3">
+                <div class="bg-secondary bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center" style="width:36px;height:36px;">
+                  <i class="bi bi-person text-secondary"></i>
+                </div>
+                <div>
+                  <div class="fw-semibold small">{{ p.usuario.nombreCompleto }}</div>
+                  <div class="text-muted" style="font-size:12px;">{{ p.usuario.email }}</div>
+                </div>
+              </div>
+            </td>
+            <td class="small">{{ p.documentoIdentidad }}</td>
+            <td class="small">
+              <div>{{ edad(p.fechaNacimiento) }} años</div>
+              <div class="text-muted" style="font-size:11px;">{{ p.sexo }}</div>
+            </td>
+            <td class="small">
+              <div>{{ p.telefono || '—' }}</div>
+              <div class="text-muted text-truncate" style="font-size:11px;max-width:180px;" *ngIf="p.direccion">{{ p.direccion }}</div>
+            </td>
+            <td>
+              <span *ngIf="p.grupoSanguineo" class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle">{{ p.grupoSanguineo }}</span>
+              <span *ngIf="!p.grupoSanguineo" class="text-muted small">—</span>
+            </td>
+            <td class="text-end pe-4 text-nowrap">
+              <button class="btn btn-sm btn-outline-primary me-1" title="Historial de citas" (click)="verHistorial(p)">
+                <i class="bi bi-clock-history"></i>
+              </button>
+              <button class="btn btn-sm btn-outline-secondary me-1" title="Editar" (click)="abrirEditar(p)">
+                <i class="bi bi-pencil"></i>
+              </button>
+              <button *ngIf="auth.hasRole('ADMIN')" class="btn btn-sm btn-outline-danger" title="Eliminar" (click)="eliminar(p)">
+                <i class="bi bi-trash"></i>
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="pacientes.length === 0 && !loading">
+            <td colspan="6" class="text-center text-muted py-4">
+              {{ busqueda ? 'No se encontraron pacientes para "' + busqueda + '".' : 'No hay pacientes registrados.' }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Nuevo/Editar Paciente -->
+<div class="modal fade show d-block modal-backdrop-custom" *ngIf="showModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-semibold">{{ editando ? 'Editar' : 'Nuevo' }} Paciente</h5>
+        <button type="button" class="btn-close" aria-label="Cerrar" (click)="cerrarModal()"></button>
+      </div>
+      <div class="modal-body">
+        <div *ngIf="errorModal" class="alert alert-danger py-2 small"><i class="bi bi-exclamation-triangle me-1"></i>{{ errorModal }}</div>
+        <form [formGroup]="form" (ngSubmit)="guardar()">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label fw-semibold small" for="p-nombre">Nombre completo *</label>
+              <input id="p-nombre" type="text" class="form-control" formControlName="nombreCompleto" [class.is-invalid]="invalido('nombreCompleto')">
+              <div class="invalid-feedback">Ingrese el nombre completo (mínimo 3 caracteres).</div>
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold small" for="p-email">Email *</label>
+              <input id="p-email" type="email" class="form-control" formControlName="email" placeholder="paciente@correo.com" [class.is-invalid]="invalido('email')">
+              <div class="invalid-feedback">Ingrese un email válido.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small" for="p-doc">Documento de identidad *</label>
+              <input id="p-doc" type="text" class="form-control" formControlName="documentoIdentidad" placeholder="DNI (8 dígitos) o CE" maxlength="12" [class.is-invalid]="invalido('documentoIdentidad')">
+              <div class="invalid-feedback">Entre 8 y 12 caracteres, solo letras y números.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small" for="p-fn">Fecha de nacimiento *</label>
+              <input id="p-fn" type="date" class="form-control" formControlName="fechaNacimiento" [max]="hoy" [class.is-invalid]="invalido('fechaNacimiento')">
+              <div class="invalid-feedback">Ingrese la fecha de nacimiento.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small" for="p-sexo">Sexo *</label>
+              <select id="p-sexo" class="form-select" formControlName="sexo">
+                <option value="Femenino">Femenino</option>
+                <option value="Masculino">Masculino</option>
+                <option value="Otro">Otro</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small" for="p-gs">Grupo sanguíneo</label>
+              <select id="p-gs" class="form-select" formControlName="grupoSanguineo">
+                <option value="">Seleccione...</option>
+                <option *ngFor="let g of gruposSanguineos" [value]="g">{{ g }}</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small" for="p-tel">Teléfono</label>
+              <input id="p-tel" type="tel" class="form-control" formControlName="telefono" placeholder="987654321" [class.is-invalid]="invalido('telefono')">
+              <div class="invalid-feedback">Solo números (6 a 20 dígitos).</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small" for="p-dir">Dirección</label>
+              <input id="p-dir" type="text" class="form-control" formControlName="direccion">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold small" for="p-alerg">Alergias conocidas</label>
+              <textarea id="p-alerg" class="form-control" rows="2" formControlName="alergiasConocidas"></textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold small" for="p-hist">Resumen historial médico</label>
+              <textarea id="p-hist" class="form-control" rows="3" formControlName="historialResumen"></textarea>
+            </div>
+          </div>
+          <button type="submit" class="d-none"></button>
+        </form>
+        <p *ngIf="!editando" class="text-muted small mt-3 mb-0">
+          <i class="bi bi-info-circle me-1"></i>Se creará una cuenta para el paciente con la contraseña inicial <strong>Clinica2024</strong>.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary" (click)="cerrarModal()" [disabled]="guardando">Cancelar</button>
+        <button class="btn btn-dark" (click)="guardar()" [disabled]="guardando">
+          <span *ngIf="guardando" class="spinner-border spinner-border-sm me-1"></span>
+          {{ editando ? 'Guardar cambios' : 'Registrar Paciente' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Historial de citas (RF10) -->
+<div class="modal fade show d-block modal-backdrop-custom" *ngIf="historialPaciente" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-semibold"><i class="bi bi-clock-history me-2"></i>Historial de citas · {{ historialPaciente.usuario.nombreCompleto }}</h5>
+        <button type="button" class="btn-close" aria-label="Cerrar" (click)="historialPaciente = null"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div *ngIf="cargandoHistorial" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm me-2"></span>Cargando...</div>
+        <table class="table table-sm align-middle mb-0" *ngIf="!cargandoHistorial && historial.length > 0">
+          <thead class="table-light"><tr><th class="ps-3">Fecha</th><th>Profesional</th><th>Motivo</th><th>Estado</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let c of historial">
+              <td class="ps-3 small text-nowrap">{{ c.fechaHora | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td class="small">{{ c.medico.usuario.nombreCompleto }}<div class="text-muted" style="font-size:11px;">{{ c.medico.especialidad.nombre }}</div></td>
+              <td class="small text-muted">{{ c.motivoConsulta || '—' }}</td>
+              <td><span class="badge rounded-pill" [ngClass]="badgeEstado(c.estado)">{{ c.estado }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <div *ngIf="!cargandoHistorial && historial.length === 0" class="text-center text-muted py-4">El paciente aún no tiene citas registradas.</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary" (click)="historialPaciente = null">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>

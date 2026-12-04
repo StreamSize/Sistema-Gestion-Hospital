@@ -1,0 +1,32 @@
+# Angular
+node_modules/
+dist/
+.angular/
+coverage/
+
+# Java - Spring Boot
+target/
+*.class
+*.jar
+
+# Configuración confidencial
+.env
+.env.*
+application-local.properties
+application.properties
+
+# Entornos de desarrollo
+.vscode/
+.idea/
+*.iml
+
+# Archivos temporales
+*.log
+*.tmp
+Thumbs.db
+.DS_Store
+
+# Respaldos de base de datos
+*.bak
+*.mdf
+*.ldf

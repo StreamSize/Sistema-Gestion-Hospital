@@ -1,0 +1,223 @@
+<div class="p-4">
+  <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+    <div>
+      <h4 class="fw-bold mb-1">{{ esAdmin ? 'Citas' : 'Mi agenda' }}</h4>
+      <p class="text-muted mb-0">Gestión de citas y agenda · Horario de atención 07:00 – 21:00</p>
+    </div>
+    <div class="d-flex gap-2">
+      <div class="btn-group" role="group" aria-label="Vista">
+        <button class="btn btn-sm" [ngClass]="vista==='lista' ? 'btn-dark' : 'btn-outline-secondary'" (click)="vista='lista'">
+          <i class="bi bi-list-ul me-1"></i>Lista
+        </button>
+        <button class="btn btn-sm" [ngClass]="vista==='semana' ? 'btn-dark' : 'btn-outline-secondary'" (click)="vista='semana'">
+          <i class="bi bi-calendar-week me-1"></i>Agenda semanal
+        </button>
+      </div>
+      <button *ngIf="puedeGestionar" class="btn btn-dark" (click)="abrirNuevo()">
+        <i class="bi bi-plus-lg me-1"></i>Nueva Cita
+      </button>
+    </div>
+  </div>
+
+  <!-- Filtros -->
+  <div class="d-flex gap-2 mb-3 flex-wrap align-items-center">
+    <button *ngFor="let e of estados" class="btn btn-sm"
+            [class.btn-dark]="filtroEstado === e" [class.btn-outline-secondary]="filtroEstado !== e"
+            (click)="filtroEstado = e">
+      {{ e }} <span class="badge bg-light text-dark ms-1">{{ contar(e) }}</span>
+    </button>
+  </div>
+  <div class="row g-2 mb-4">
+    <div class="col-md-4" *ngIf="esAdmin">
+      <select class="form-select form-select-sm" [(ngModel)]="filtroMedico" aria-label="Filtrar por profesional">
+        <option [ngValue]="null">Todos los profesionales</option>
+        <option *ngFor="let m of medicos" [ngValue]="m.id">{{ m.usuario.nombreCompleto }} - {{ m.especialidad.nombre }}</option>
+      </select>
+    </div>
+    <ng-container *ngIf="vista === 'lista'">
+      <div class="col-md-3">
+        <select class="form-select form-select-sm" [(ngModel)]="periodo" aria-label="Periodo">
+          <option value="todas">Todas las fechas</option>
+          <option value="hoy">Solo hoy</option>
+          <option value="semana">Esta semana</option>
+          <option value="proximas">Próximas</option>
+        </select>
+      </div>
+      <div class="col-md">
+        <input type="text" class="form-control form-control-sm" placeholder="Buscar paciente, profesional o motivo..."
+               [(ngModel)]="texto" aria-label="Buscar citas">
+      </div>
+    </ng-container>
+  </div>
+
+  <div *ngIf="loading" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm me-2"></span>Cargando...</div>
+
+  <!-- ============ VISTA LISTA ============ -->
+  <div class="d-flex flex-column gap-3" *ngIf="vista === 'lista' && !loading">
+    <div *ngFor="let cita of citasFiltradas" class="card border-0 shadow-sm">
+      <div class="card-body d-flex align-items-start gap-3 py-3 flex-wrap flex-md-nowrap">
+        <div class="text-center bg-light rounded-2 p-2 flex-shrink-0" style="min-width:56px;">
+          <div class="text-uppercase text-muted" style="font-size:10px;">{{ cita.fechaHora | date:'MMM' }}</div>
+          <div class="fw-bold fs-5 lh-1">{{ cita.fechaHora | date:'d' }}</div>
+          <div class="text-muted" style="font-size:10px;">{{ cita.fechaHora | date:'yyyy' }}</div>
+        </div>
+
+        <div class="flex-grow-1">
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="badge rounded-pill" [ngClass]="badgeEstado(cita.estado)">
+              <i class="bi bi-clock me-1"></i>{{ cita.estado }}
+            </span>
+            <span class="text-muted small">
+              {{ cita.fechaHora | date:'HH:mm' }} – {{ horaFin(cita) | date:'HH:mm' }} · {{ cita.duracionMin }} min
+            </span>
+          </div>
+          <div class="fw-semibold">{{ cita.paciente.usuario.nombreCompleto }}</div>
+          <div class="text-muted small">
+            <i class="bi bi-person-badge me-1"></i>{{ cita.medico.usuario.nombreCompleto }} - {{ cita.medico.especialidad.nombre }}
+          </div>
+          <div class="text-muted small">
+            <i class="bi bi-calendar3 me-1"></i>{{ cita.fechaHora | date:"EEEE, d 'de' MMMM 'de' yyyy" }}
+          </div>
+          <div *ngIf="cita.motivoConsulta" class="mt-2 p-2 bg-light rounded small text-muted">
+            <span class="fw-semibold">Motivo de consulta</span><br>{{ cita.motivoConsulta }}
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 flex-shrink-0 flex-wrap justify-content-end" *ngIf="puedeGestionar">
+          <ng-container *ngIf="cita.estado === 'Agendada'">
+            <button class="btn btn-sm btn-outline-success" title="Marcar como asistida" (click)="cambiarEstado(cita, 'Asistió')">
+              <i class="bi bi-check-circle"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-warning" title="No se presentó" (click)="cambiarEstado(cita, 'No Se Presentó')">
+              <i class="bi bi-x-circle"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-secondary" title="Reprogramar" (click)="abrirEditar(cita)">
+              <i class="bi bi-pencil"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-danger" (click)="cambiarEstado(cita, 'Cancelada')">Cancelar</button>
+          </ng-container>
+          <button *ngIf="esAdmin && (cita.estado === 'Agendada' || cita.estado === 'Asistió')"
+                  class="btn btn-sm btn-outline-dark" title="Registrar cobro de esta cita" (click)="facturar(cita)">
+            <i class="bi bi-cash-coin me-1"></i>Cobrar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="citasFiltradas.length === 0" class="card border-0 shadow-sm">
+      <div class="card-body text-center text-muted py-5">
+        <i class="bi bi-calendar-x fs-1 d-block mb-2 opacity-25"></i>
+        No hay citas que coincidan con los filtros seleccionados.
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ VISTA AGENDA SEMANAL (RF08) ============ -->
+  <div *ngIf="vista === 'semana' && !loading">
+    <div class="d-flex align-items-center gap-2 mb-3">
+      <button class="btn btn-sm btn-outline-secondary" (click)="moverSemana(-1)" aria-label="Semana anterior"><i class="bi bi-chevron-left"></i></button>
+      <button class="btn btn-sm btn-outline-secondary" (click)="semanaActual()">Hoy</button>
+      <button class="btn btn-sm btn-outline-secondary" (click)="moverSemana(1)" aria-label="Semana siguiente"><i class="bi bi-chevron-right"></i></button>
+      <span class="fw-semibold ms-2">{{ inicioSemana | date:"d 'de' MMMM" }} – {{ finSemana | date:"d 'de' MMMM 'de' yyyy" }}</span>
+    </div>
+    <div class="agenda-grid">
+      <div *ngFor="let dia of diasSemana" class="agenda-dia" [class.hoy]="esHoy(dia)">
+        <div class="agenda-dia-header d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-uppercase text-muted" style="font-size:10px;">{{ dia | date:'EEEE' }}</div>
+            <div class="fw-bold">{{ dia | date:'d MMM' }}</div>
+          </div>
+          <button *ngIf="puedeGestionar" class="btn btn-sm btn-link text-dark p-0" title="Agendar este día" (click)="abrirNuevo(dia)">
+            <i class="bi bi-plus-circle"></i>
+          </button>
+        </div>
+        <div *ngFor="let c of citasDelDia(dia)" class="agenda-item" [ngClass]="claseEstado(c.estado)"
+             (click)="abrirEditar(c)" [title]="c.estado + (c.estado === 'Agendada' ? ' · clic para reprogramar' : '')">
+          <div class="fw-bold">{{ c.fechaHora | date:'HH:mm' }} – {{ horaFin(c) | date:'HH:mm' }}</div>
+          <div class="text-truncate">{{ c.paciente.usuario.nombreCompleto }}</div>
+          <div class="text-muted text-truncate" style="font-size:10px;">{{ c.medico.usuario.nombreCompleto }}</div>
+        </div>
+        <div *ngIf="citasDelDia(dia).length === 0" class="text-center text-muted small py-3 opacity-50">Libre</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Nueva / Reprogramar Cita -->
+<div class="modal fade show d-block modal-backdrop-custom" *ngIf="showModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-semibold">{{ editando ? 'Reprogramar Cita' : 'Nueva Cita' }}</h5>
+        <button type="button" class="btn-close" aria-label="Cerrar" (click)="cerrarModal()"></button>
+      </div>
+      <div class="modal-body">
+        <form [formGroup]="form" (ngSubmit)="guardar()">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small" for="c-pac">Paciente *</label>
+              <select id="c-pac" class="form-select" formControlName="paciente">
+                <option [ngValue]="null">Seleccione un paciente...</option>
+                <option *ngFor="let p of pacientes" [ngValue]="p.id">{{ p.usuario.nombreCompleto }} · {{ p.documentoIdentidad }}</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small" for="c-med">Profesional *</label>
+              <select id="c-med" class="form-select" formControlName="medico">
+                <option [ngValue]="null">Seleccione un profesional...</option>
+                <option *ngFor="let m of medicos" [ngValue]="m.id">{{ m.usuario.nombreCompleto }} - {{ m.especialidad.nombre }}</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small" for="c-fh">Fecha y hora *</label>
+              <input id="c-fh" type="datetime-local" class="form-control" formControlName="fechaHora" [min]="minFecha" step="900">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small" for="c-dur">Duración *</label>
+              <select id="c-dur" class="form-select" formControlName="duracionMin">
+                <option *ngFor="let d of duraciones" [ngValue]="d">{{ d }} minutos</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold small" for="c-mot">Motivo de consulta</label>
+              <textarea id="c-mot" class="form-control" rows="2" placeholder="Describa el motivo de la consulta..."
+                        formControlName="motivoConsulta"></textarea>
+            </div>
+          </div>
+          <button type="submit" class="d-none"></button>
+        </form>
+
+        <!-- Resultado de la validación de disponibilidad (RF07 / HU05) -->
+        <div class="mt-3">
+          <div *ngIf="verificando" class="text-muted small"><span class="spinner-border spinner-border-sm me-1"></span>Verificando disponibilidad...</div>
+          <div *ngIf="!verificando && disponibilidad?.disponible" class="alert alert-success py-2 small mb-0">
+            <i class="bi bi-check-circle-fill me-1"></i>Horario disponible para el profesional y el paciente.
+          </div>
+          <div *ngIf="!verificando && hayConflicto" class="alert alert-danger py-2 small mb-0" role="alert">
+            <div class="fw-semibold mb-1"><i class="bi bi-exclamation-octagon-fill me-1"></i>{{ disponibilidad?.conflictos?.length ? 'Cruce de horario detectado' : 'Horario no válido' }}</div>
+            <div>{{ disponibilidad?.mensaje }}</div>
+            <ul class="mb-1 mt-1 ps-3" *ngIf="disponibilidad?.conflictos?.length">
+              <li *ngFor="let k of disponibilidad?.conflictos">
+                {{ k.tipo === 'PROFESIONAL' ? 'Agenda del profesional' : 'Agenda del paciente' }}:
+                {{ k.inicio | date:'dd/MM HH:mm' }} – {{ k.fin | date:'HH:mm' }} ({{ k.paciente }} con {{ k.medico }})
+              </li>
+            </ul>
+            <button *ngIf="disponibilidad?.sugerencia" type="button" class="btn btn-sm btn-outline-danger mt-1" (click)="usarSugerencia()">
+              <i class="bi bi-magic me-1"></i>Usar siguiente horario libre: {{ disponibilidad?.sugerencia | date:'dd/MM HH:mm' }}
+            </button>
+          </div>
+          <div *ngIf="errorModal && !hayConflicto" class="alert alert-danger py-2 small mt-2 mb-0">
+            <i class="bi bi-exclamation-triangle me-1"></i>{{ errorModal }}
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary" (click)="cerrarModal()" [disabled]="guardando">Cancelar</button>
+        <button class="btn btn-dark" (click)="guardar()" [disabled]="guardando || hayConflicto || verificando">
+          <span *ngIf="guardando" class="spinner-border spinner-border-sm me-1"></span>
+          {{ editando ? 'Guardar cambios' : 'Agendar Cita' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
